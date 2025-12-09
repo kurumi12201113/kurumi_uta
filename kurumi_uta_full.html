@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kurumi_uta 🎵</title>
+<style>
+body { font-family:'Noto Sans JP', sans-serif; background-color:#fff0f5; margin:0; padding:0;}
+header { background-color:#ffb6c1; color:#fff; padding:20px; text-align:center; font-size:2em; font-weight:bold;}
+.container { display:flex; flex-wrap:wrap; justify-content:center; margin:20px; gap:15px;}
+.card { background-color:#fff; border-radius:15px; width:100%; max-width:220px; padding:10px; box-shadow:0 5px 15px rgba(0,0,0,0.1); transition: transform 0.2s;}
+.card:hover { transform: translateY(-5px);}
+.song-title { font-weight:bold; color:#ff69b4; margin-top:5px;}
+.filter-buttons, .add-song-form { text-align:center; margin:15px 5px;}
+.filter-buttons button, .add-song-form button { background-color:#ffb6c1; border:none; padding:8px 12px; margin:5px 3px; border-radius:10px; color:#fff; cursor:pointer; font-weight:bold;}
+.filter-buttons button:hover, .add-song-form button:hover { background-color:#ff69b4;}
+.add-song-form input, .add-song-form textarea { width:90%; max-width:400px; margin:5px 0; padding:6px; border-radius:5px; border:1px solid #ccc;}
+iframe { border-radius:10px; width:100%; height:80px; margin-top:5px;}
+@media (max-width:500px){
+  .add-song-form button, .add-song-form input, .add-song-form textarea { width:90%; max-width:none; margin:5px 0; }
+}
+</style>
+</head>
+<body>
+
+<header>kurumi_uta 🎵</header>
+
+<div class="add-song-form">
+  <input type="text" id="songTitle" placeholder="歌名（可留空）"><br>
+  <input type="text" id="songLink" placeholder="Spotify/YouTube 連結（可留空）"><br>
+  <button onclick="addSingleSong()">新增單首歌曲</button>
+</div>
+
+<div class="add-song-form">
+  <textarea id="spotifyLinks" placeholder="貼上多個 Spotify 連結，每行一個"></textarea><br>
+  <button onclick="addMultipleSpotify()">批量生成 Spotify 播放卡片</button>
+</div>
+
+<div class="add-song-form">
+  <input type="text" id="spotifyPlaylist" placeholder="貼上 Spotify 播放清單連結"><br>
+  <button onclick="addSpotifyPlaylist()">生成整個播放清單</button>
+</div>
+
+<div class="container" id="song-container"></div>
+
+<script>
+let songs = JSON.parse(localStorage.getItem('kurumiSongs')) || [];
+const container = document.getElementById('song-container');
+
+function displaySongs(list){
+  container.innerHTML = "";
+  list.forEach((song,index)=>{
+    const card=document.createElement('div');
+    card.className='card';
+    card.innerHTML=`
+      <div class="song-title">${song.title || "Spotify 歌曲"}</div>
+      ${song.link ? (song.link.includes("spotify.com/embed") ? `<iframe src="${song.link}" allow="encrypted-media" allowtransparency="true"></iframe>` : `<a href="${song.link}" target="_blank">▶️ 播放</a>`) : ''}
+      <br><button onclick="deleteSong(${index})" style="margin-top:5px;background:#ff8080;">刪除</button>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function deleteSong(index){
+  if(confirm("確定要刪除這首歌嗎？")){
+    songs.splice(index,1);
+    localStorage.setItem('kurumiSongs',JSON.stringify(songs));
+    displaySongs(songs);
+  }
+}
+
+// 新增單首歌曲
+function addSingleSong(){
+  const title=document.getElementById('songTitle').value.trim();
+  const link=document.getElementById('songLink').value.trim();
+  if(!title && !link) return alert("請輸入歌名或連結！");
+  songs.push({title, link});
+  localStorage.setItem('kurumiSongs',JSON.stringify(songs));
+  displaySongs(songs);
+  document.getElementById('songTitle').value='';
+  document.getElementById('songLink').value='';
+}
+
+// 批量貼上 Spotify track 連結生成 embed
+function addMultipleSpotify(){
+  const text=document.getElementById('spotifyLinks').value.trim();
+  if(!text) return alert("請貼上至少一個 Spotify 連結");
+  const lines=text.split('\n').map(l=>l.trim()).filter(l=>l);
+  lines.forEach(link=>{
+    const match=link.match(/track\/([a-zA-Z0-9]+)/);
+    if(match){
+      const trackId=match[1];
+      const embedLink=`https://open.spotify.com/embed/track/${trackId}`;
+      songs.push({link:embedLink, title:"Spotify 歌曲"});
+    }
+  });
+  localStorage.setItem('kurumiSongs',JSON.stringify(songs));
+  displaySongs(songs);
+  document.getElementById('spotifyLinks').value='';
+}
+
+// 批量生成播放清單 embed（純前端：僅生成每首 track embed）
+function addSpotifyPlaylist(){
+  const playlistURL=document.getElementById('spotifyPlaylist').value.trim();
+  if(!playlistURL) return alert("請貼上 Spotify 播放清單連結");
+  const match=playlistURL.match(/playlist\/([a-zA-Z0-9]+)/);
+  if(!match) return alert("無效的 Spotify 播放清單連結");
+  const playlistId=match[1];
+  // embed 播放清單 URL
+  const embedLink=`https://open.spotify.com/embed/playlist/${playlistId}`;
+  songs.push({link:embedLink, title:"Spotify 播放清單"});
+  localStorage.setItem('kurumiSongs',JSON.stringify(songs));
+  displaySongs(songs);
+  document.getElementById('spotifyPlaylist').value='';
+}
+
+// 初次載入顯示
+displaySongs(songs);
+</script>
+
+</body>
+</html>
